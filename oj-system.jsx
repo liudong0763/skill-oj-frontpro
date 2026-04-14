@@ -242,6 +242,15 @@ const Nav = ({ page, setPage, setSelectedProblem }) => {
             <span style={{ opacity: 0.5 }}>⌘K</span>
             <span>搜索题目...</span>
           </div>
+          <button onClick={() => setPage("admin")} style={{
+            padding: "6px 13px", borderRadius: T.radius,
+            border: `1px solid ${T.border}`, background: T.surface,
+            fontSize: "0.75rem", color: T.textTertiary, cursor: "pointer",
+            transition: T.transition, fontFamily: T.font,
+          }}
+            onMouseEnter={e => { e.target.style.borderColor = T.accent; e.target.style.color = T.accent; }}
+            onMouseLeave={e => { e.target.style.borderColor = T.border; e.target.style.color = T.textTertiary; }}
+          >管理</button>
           <div style={{
             width: 32, height: 32, borderRadius: "50%", background: T.accent,
             display: "flex", alignItems: "center", justifyContent: "center",
@@ -461,10 +470,13 @@ const HomePage = ({ setPage, setSelectedProblem }) => (
 );
 
 /* ═══════════════════════ PAGE: PROBLEMS ═══════════════════════ */
+const PAGE_SIZE = 10;
+
 const ProblemsPage = ({ setPage, setSelectedProblem }) => {
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const allTags = useMemo(() => {
     const tags = new Set();
@@ -478,6 +490,11 @@ const ProblemsPage = ({ setPage, setSelectedProblem }) => {
     if (tagFilter && !p.tags.includes(tagFilter)) return false;
     return true;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pagedList = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const resetPage = () => setCurrentPage(1);
 
   const counts = { All: PROBLEMS.length, Easy: PROBLEMS.filter(p => p.difficulty === "Easy").length, Medium: PROBLEMS.filter(p => p.difficulty === "Medium").length, Hard: PROBLEMS.filter(p => p.difficulty === "Hard").length };
 
@@ -498,7 +515,7 @@ const ProblemsPage = ({ setPage, setSelectedProblem }) => {
       }}>
         <div style={{ display: "flex", gap: 6 }}>
           {[{ key: "All", label: "全部" }, { key: "Easy", label: "简单" }, { key: "Medium", label: "中等" }, { key: "Hard", label: "困难" }].map(f => (
-            <button key={f.key} onClick={() => setFilter(f.key)} style={{
+            <button key={f.key} onClick={() => { setFilter(f.key); resetPage(); }} style={{
               padding: "6px 16px", borderRadius: 20,
               border: `1px solid ${filter === f.key ? T.accent : T.border}`,
               background: filter === f.key ? T.accentLight : "transparent",
@@ -511,7 +528,7 @@ const ProblemsPage = ({ setPage, setSelectedProblem }) => {
           ))}
         </div>
         <input
-          type="text" value={search} onChange={e => setSearch(e.target.value)}
+          type="text" value={search} onChange={e => { setSearch(e.target.value); resetPage(); }}
           placeholder="按标题搜索..."
           style={{
             padding: "8px 16px", borderRadius: T.radius,
@@ -531,7 +548,7 @@ const ProblemsPage = ({ setPage, setSelectedProblem }) => {
         animation: "fadeUp 0.4s ease 0.15s both",
       }}>
         {allTags.map(t => (
-          <Tag key={t} active={tagFilter === t} onClick={() => setTagFilter(tagFilter === t ? null : t)}>
+          <Tag key={t} active={tagFilter === t} onClick={() => { setTagFilter(tagFilter === t ? null : t); resetPage(); }}>
             {t}
           </Tag>
         ))}
@@ -561,7 +578,7 @@ const ProblemsPage = ({ setPage, setSelectedProblem }) => {
         </div>
 
         {/* Rows */}
-        {filtered.map((p, i) => (
+        {pagedList.map((p, i) => (
           <div key={p.id}
             onClick={() => { setSelectedProblem(p); setPage("detail"); }}
             style={{
@@ -611,6 +628,73 @@ const ProblemsPage = ({ setPage, setSelectedProblem }) => {
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div style={{
+          display: "flex", justifyContent: "center", alignItems: "center",
+          gap: 6, marginTop: 28,
+        }}>
+          {/* Prev */}
+          <button
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            disabled={currentPage === 1}
+            style={{
+              padding: "6px 14px", borderRadius: T.radius,
+              border: `1px solid ${T.border}`, background: "transparent",
+              color: currentPage === 1 ? T.textTertiary : T.textSecondary,
+              fontSize: "0.78rem", cursor: currentPage === 1 ? "default" : "pointer",
+              opacity: currentPage === 1 ? 0.4 : 1, transition: T.transition,
+            }}
+          >← 上一页</button>
+
+          {/* Page numbers */}
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter(n => n === 1 || n === totalPages || Math.abs(n - currentPage) <= 2)
+            .reduce((acc, n, idx, arr) => {
+              if (idx > 0 && n - arr[idx - 1] > 1) acc.push('...');
+              acc.push(n);
+              return acc;
+            }, [])
+            .map((item, idx) =>
+              item === '...' ? (
+                <span key={`ellipsis-${idx}`} style={{ color: T.textTertiary, fontSize: "0.82rem", padding: "0 4px" }}>…</span>
+              ) : (
+                <button
+                  key={item}
+                  onClick={() => setCurrentPage(item)}
+                  style={{
+                    width: 34, height: 34, borderRadius: T.radius,
+                    border: `1px solid ${currentPage === item ? T.accent : T.border}`,
+                    background: currentPage === item ? T.accent : "transparent",
+                    color: currentPage === item ? "#fff" : T.textSecondary,
+                    fontSize: "0.82rem", fontWeight: currentPage === item ? 600 : 400,
+                    cursor: "pointer", transition: T.transition,
+                  }}
+                >{item}</button>
+              )
+            )
+          }
+
+          {/* Next */}
+          <button
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            disabled={currentPage === totalPages}
+            style={{
+              padding: "6px 14px", borderRadius: T.radius,
+              border: `1px solid ${T.border}`, background: "transparent",
+              color: currentPage === totalPages ? T.textTertiary : T.textSecondary,
+              fontSize: "0.78rem", cursor: currentPage === totalPages ? "default" : "pointer",
+              opacity: currentPage === totalPages ? 0.4 : 1, transition: T.transition,
+            }}
+          >下一页 →</button>
+
+          {/* Page info */}
+          <span style={{ fontSize: "0.75rem", color: T.textTertiary, marginLeft: 8 }}>
+            {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filtered.length)} / 共 {filtered.length} 题
+          </span>
+        </div>
+      )}
     </div>
   );
 };
@@ -1278,10 +1362,758 @@ const ProfilePage = () => {
   );
 };
 
-/* ═══════════════════════ APP ROOT ═══════════════════════ */
+/* ═══════════════════════ ADMIN: LOGIN ═══════════════════════ */
+const ADMIN_CREDS = { username: "admin", password: "admin123" };
+
+const AdminLogin = ({ onLogin, onBack }) => {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [shaking, setShaking] = useState(false);
+
+  const handleSubmit = e => {
+    e.preventDefault();
+    if (username === ADMIN_CREDS.username && password === ADMIN_CREDS.password) {
+      onLogin();
+    } else {
+      setError("用户名或密码错误");
+      setShaking(true);
+      setTimeout(() => setShaking(false), 500);
+    }
+  };
+
+  const inputStyle = focused => ({
+    width: "100%", padding: "11px 14px",
+    border: `1px solid ${focused ? T.accent : error ? T.danger : T.border}`,
+    borderRadius: T.radius, background: T.surface,
+    fontSize: "0.88rem", color: T.text, outline: "none",
+    fontFamily: T.font, transition: T.transition,
+    boxShadow: focused ? `0 0 0 3px ${T.accentLight}` : "none",
+  });
+
+  return (
+    <div style={{
+      minHeight: "100vh", background: "#0F0F0E",
+      display: "flex", alignItems: "center", justifyContent: "center",
+      fontFamily: T.font,
+    }}>
+      <style>{`
+        @keyframes shake {
+          0%,100% { transform:translateX(0); }
+          20% { transform:translateX(-8px); }
+          40% { transform:translateX(8px); }
+          60% { transform:translateX(-5px); }
+          80% { transform:translateX(5px); }
+        }
+        .admin-shake { animation: shake 0.45s cubic-bezier(.36,.07,.19,.97) both; }
+      `}</style>
+
+      {/* Back button */}
+      <button onClick={onBack} style={{
+        position: "fixed", top: 24, left: 24,
+        background: "none", border: "1px solid #2A2A28",
+        borderRadius: T.radius, padding: "6px 14px",
+        color: "#6B6B60", fontSize: "0.78rem", cursor: "pointer",
+        transition: T.transition, fontFamily: T.font,
+      }}
+        onMouseEnter={e => { e.target.style.borderColor = "#4A4A48"; e.target.style.color = "#E8E8E0"; }}
+        onMouseLeave={e => { e.target.style.borderColor = "#2A2A28"; e.target.style.color = "#6B6B60"; }}
+      >← 返回前台</button>
+
+      <div className={shaking ? "admin-shake" : ""} style={{
+        width: 400, animation: "fadeUp 0.4s ease both",
+      }}>
+        {/* Logo */}
+        <div style={{ textAlign: "center", marginBottom: 40 }}>
+          <div style={{
+            width: 48, height: 48, borderRadius: "8px",
+            background: T.accent, margin: "0 auto 16px",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: "1rem", fontWeight: 700, color: "#fff",
+          }}>OJ</div>
+          <h1 style={{ fontSize: "1.4rem", fontWeight: 700, color: "#E8E8E0", letterSpacing: "-0.02em", marginBottom: 6 }}>
+            后台管理系统
+          </h1>
+          <p style={{ fontSize: "0.82rem", color: "#6B6B60" }}>JudgeX Admin Console</p>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} style={{
+          background: "#1A1A18", border: "1px solid #2A2A28",
+          borderRadius: T.radiusMd, padding: 32,
+        }}>
+          <div style={{ marginBottom: 20 }}>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#9B9B90", marginBottom: 8, letterSpacing: "0.06em", textTransform: "uppercase" }}>用户名</label>
+            <input
+              value={username}
+              onChange={e => { setUsername(e.target.value); setError(""); }}
+              placeholder="输入管理员用户名"
+              autoComplete="username"
+              style={inputStyle(false)}
+              onFocus={e => Object.assign(e.target.style, { borderColor: T.accent, boxShadow: `0 0 0 3px ${T.accentLight}` })}
+              onBlur={e => Object.assign(e.target.style, { borderColor: error ? T.danger : T.border, boxShadow: "none" })}
+            />
+          </div>
+          <div style={{ marginBottom: 24 }}>
+            <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: "#9B9B90", marginBottom: 8, letterSpacing: "0.06em", textTransform: "uppercase" }}>密码</label>
+            <div style={{ position: "relative" }}>
+              <input
+                type={showPw ? "text" : "password"}
+                value={password}
+                onChange={e => { setPassword(e.target.value); setError(""); }}
+                placeholder="输入密码"
+                autoComplete="current-password"
+                style={{ ...inputStyle(false), paddingRight: 48 }}
+                onFocus={e => Object.assign(e.target.style, { borderColor: T.accent, boxShadow: `0 0 0 3px ${T.accentLight}` })}
+                onBlur={e => Object.assign(e.target.style, { borderColor: error ? T.danger : T.border, boxShadow: "none" })}
+              />
+              <button type="button" onClick={() => setShowPw(v => !v)} style={{
+                position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)",
+                background: "none", border: "none", cursor: "pointer",
+                fontSize: "0.78rem", color: T.textTertiary, padding: 0,
+              }}>{showPw ? "隐藏" : "显示"}</button>
+            </div>
+          </div>
+
+          {error && (
+            <div style={{
+              padding: "10px 14px", borderRadius: T.radius,
+              background: T.dangerBg, marginBottom: 20,
+              fontSize: "0.82rem", color: T.danger, fontWeight: 500,
+            }}>{error}</div>
+          )}
+
+          <button type="submit" style={{
+            width: "100%", padding: "12px",
+            background: T.accent, color: "#fff",
+            border: "none", borderRadius: T.radius,
+            fontSize: "0.88rem", fontWeight: 600, cursor: "pointer",
+            transition: T.transition, fontFamily: T.font, letterSpacing: "0.01em",
+          }}
+            onMouseEnter={e => e.target.style.background = T.accentDark}
+            onMouseLeave={e => e.target.style.background = T.accent}
+          >登录后台</button>
+
+          {/* Demo hint */}
+          <div style={{ marginTop: 20, padding: "12px 14px", background: "#0F0F0E", borderRadius: T.radius, border: "1px solid #2A2A28" }}>
+            <p style={{ fontSize: "0.72rem", color: "#4A4A48", marginBottom: 4, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>演示账号</p>
+            <p style={{ fontSize: "0.78rem", color: "#6B6B60", fontFamily: T.mono }}>admin / admin123</p>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+/* ═══════════════════════ ADMIN: PANEL ═══════════════════════ */
+const DIFFICULTY_OPTIONS = ["Easy", "Medium", "Hard"];
+const DIFF_LABEL = { Easy: "简单", Medium: "中等", Hard: "困难" };
+const ALL_TAGS_LIST = ["数组","哈希表","链表","数学","字符串","滑动窗口","二分搜索","分治","动态规划","双指针","排序","回溯","递归","栈","队列","堆","图","树","字典树","贪心","位运算"];
+
+const EMPTY_FORM = { title: "", difficulty: "Easy", tags: [], acceptance: "", description: "", solved: false };
+
+const AdminPanel = ({ onLogout }) => {
+  const [tab, setTab] = useState("dashboard");
+  const [problems, setProblems] = useState([...PROBLEMS]);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [searchQ, setSearchQ] = useState("");
+  const [diffFilter, setDiffFilter] = useState("All");
+
+  const showToast = (msg, type = "success") => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const nextId = () => Math.max(...problems.map(p => p.id)) + 1;
+
+  const handleSave = () => {
+    if (!form.title.trim()) { showToast("标题不能为空", "error"); return; }
+    if (!form.acceptance || isNaN(Number(form.acceptance))) { showToast("通过率格式错误", "error"); return; }
+    if (editingId !== null) {
+      setProblems(ps => ps.map(p => p.id === editingId ? { ...p, ...form, acceptance: Number(form.acceptance) } : p));
+      showToast("题目已更新");
+    } else {
+      setProblems(ps => [...ps, { ...form, id: nextId(), acceptance: Number(form.acceptance) }]);
+      showToast("题目已添加");
+    }
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setTab("problems");
+  };
+
+  const handleEdit = p => {
+    setForm({ title: p.title, difficulty: p.difficulty, tags: [...p.tags], acceptance: String(p.acceptance), description: p.description || "", solved: p.solved });
+    setEditingId(p.id);
+    setTab("form");
+  };
+
+  const handleDelete = id => {
+    setProblems(ps => ps.filter(p => p.id !== id));
+    setDeleteConfirm(null);
+    showToast("题目已删除", "warning");
+  };
+
+  const toggleTag = tag => {
+    setForm(f => ({
+      ...f,
+      tags: f.tags.includes(tag) ? f.tags.filter(t => t !== tag) : [...f.tags, tag],
+    }));
+  };
+
+  const filteredProblems = problems.filter(p => {
+    if (diffFilter !== "All" && p.difficulty !== diffFilter) return false;
+    if (searchQ && !p.title.toLowerCase().includes(searchQ.toLowerCase())) return false;
+    return true;
+  });
+
+  // Sidebar styles
+  const sidebarBg = "#141413";
+  const sidebarBorder = "#232321";
+  const sidebarText = "#9B9B90";
+  const sidebarActive = "#E8E8E0";
+
+  const navItems = [
+    { key: "dashboard", icon: "▦", label: "概览" },
+    { key: "problems", icon: "≡", label: "题目管理" },
+    { key: "form", icon: "+", label: "添加题目" },
+  ];
+
+  const inputCls = {
+    width: "100%", padding: "10px 14px",
+    border: `1px solid ${T.border}`, borderRadius: T.radius,
+    background: T.surface, fontSize: "0.85rem",
+    color: T.text, outline: "none", fontFamily: T.font,
+    transition: T.transition,
+  };
+
+  // Stats
+  const stats = [
+    { label: "总题目数", value: problems.length, color: T.accent },
+    { label: "简单", value: problems.filter(p => p.difficulty === "Easy").length, color: T.success },
+    { label: "中等", value: problems.filter(p => p.difficulty === "Medium").length, color: T.warning },
+    { label: "困难", value: problems.filter(p => p.difficulty === "Hard").length, color: T.danger },
+    { label: "已解决", value: problems.filter(p => p.solved).length, color: T.purple },
+  ];
+
+  return (
+    <div style={{ display: "flex", height: "100vh", fontFamily: T.font, overflow: "hidden" }}>
+
+      {/* Toast */}
+      {toast && (
+        <div style={{
+          position: "fixed", top: 24, right: 24, zIndex: 9999,
+          padding: "12px 20px", borderRadius: T.radius,
+          background: toast.type === "success" ? T.success : toast.type === "warning" ? T.warning : T.danger,
+          color: "#fff", fontSize: "0.82rem", fontWeight: 600,
+          boxShadow: "0 8px 24px rgba(0,0,0,0.15)",
+          animation: "fadeUp 0.3s ease both",
+        }}>{toast.msg}</div>
+      )}
+
+      {/* Sidebar */}
+      <aside style={{
+        width: 220, background: sidebarBg,
+        borderRight: `1px solid ${sidebarBorder}`,
+        display: "flex", flexDirection: "column",
+        flexShrink: 0, overflow: "hidden",
+      }}>
+        {/* Logo */}
+        <div style={{ padding: "20px 20px 16px", borderBottom: `1px solid ${sidebarBorder}` }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{
+              width: 28, height: 28, borderRadius: T.radius,
+              background: T.accent, display: "flex", alignItems: "center",
+              justifyContent: "center", fontSize: "0.7rem", fontWeight: 700, color: "#fff",
+            }}>OJ</div>
+            <div>
+              <div style={{ fontSize: "0.88rem", fontWeight: 700, color: sidebarActive, letterSpacing: "-0.02em" }}>JudgeX</div>
+              <div style={{ fontSize: "0.65rem", color: "#4A4A48", letterSpacing: "0.08em", textTransform: "uppercase" }}>Admin Console</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Nav */}
+        <nav style={{ flex: 1, padding: "12px 10px" }}>
+          {navItems.map(item => (
+            <button key={item.key}
+              onClick={() => { setTab(item.key); if (item.key === "form" && editingId !== null) { setForm(EMPTY_FORM); setEditingId(null); } }}
+              style={{
+                width: "100%", padding: "9px 12px",
+                display: "flex", alignItems: "center", gap: 10,
+                background: tab === item.key ? "#232321" : "transparent",
+                border: "none", borderRadius: T.radius,
+                color: tab === item.key ? sidebarActive : sidebarText,
+                fontSize: "0.82rem", fontWeight: tab === item.key ? 600 : 400,
+                cursor: "pointer", transition: T.transition,
+                textAlign: "left", marginBottom: 2,
+              }}
+              onMouseEnter={e => { if (tab !== item.key) e.currentTarget.style.background = "#1C1C1A"; }}
+              onMouseLeave={e => { if (tab !== item.key) e.currentTarget.style.background = "transparent"; }}
+            >
+              <span style={{ fontSize: "0.9rem", opacity: 0.7, fontFamily: "monospace" }}>{item.icon}</span>
+              {item.label}
+              {item.key === "problems" && (
+                <span style={{
+                  marginLeft: "auto", fontSize: "0.68rem", fontFamily: T.mono,
+                  background: "#232321", color: "#6B6B60",
+                  padding: "1px 7px", borderRadius: 10,
+                }}>{problems.length}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        {/* Logout */}
+        <div style={{ padding: "12px 10px", borderTop: `1px solid ${sidebarBorder}` }}>
+          <button onClick={onLogout} style={{
+            width: "100%", padding: "9px 12px",
+            display: "flex", alignItems: "center", gap: 10,
+            background: "transparent", border: "none", borderRadius: T.radius,
+            color: "#5A5A58", fontSize: "0.82rem", cursor: "pointer",
+            transition: T.transition, textAlign: "left", fontFamily: T.font,
+          }}
+            onMouseEnter={e => { e.currentTarget.style.background = "#1C1C1A"; e.currentTarget.style.color = T.danger; }}
+            onMouseLeave={e => { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = "#5A5A58"; }}
+          >
+            <span style={{ fontSize: "0.9rem", opacity: 0.7 }}>⏻</span>
+            退出登录
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main style={{ flex: 1, overflow: "auto", background: T.bg }}>
+
+        {/* Top bar */}
+        <div style={{
+          position: "sticky", top: 0, zIndex: 10,
+          background: "rgba(250,250,248,0.9)", backdropFilter: "blur(12px)",
+          borderBottom: `1px solid ${T.border}`,
+          padding: "0 32px", height: 56,
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+        }}>
+          <div>
+            <span style={{ fontSize: "0.75rem", color: T.textTertiary, letterSpacing: "0.06em", textTransform: "uppercase" }}>后台管理 /</span>
+            <span style={{ fontSize: "0.82rem", fontWeight: 600, color: T.text, marginLeft: 8 }}>
+              {{ dashboard: "概览", problems: "题目管理", form: editingId ? "编辑题目" : "添加题目" }[tab]}
+            </span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{
+              padding: "3px 10px", borderRadius: 20,
+              background: "#E8F5EE", color: T.success,
+              fontSize: "0.72rem", fontWeight: 600,
+            }}>● 管理员在线</span>
+          </div>
+        </div>
+
+        <div style={{ padding: "32px" }}>
+
+          {/* ── Dashboard ── */}
+          {tab === "dashboard" && (
+            <div style={{ animation: "fadeUp 0.35s ease both" }}>
+              <h2 style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 6 }}>系统概览</h2>
+              <p style={{ fontSize: "0.82rem", color: T.textSecondary, marginBottom: 28 }}>题目数据库实时统计</p>
+
+              {/* Stats grid */}
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 16, marginBottom: 32 }}>
+                {stats.map(s => (
+                  <div key={s.label} style={{
+                    background: T.surface, border: `1px solid ${T.border}`,
+                    borderRadius: T.radiusMd, padding: "20px 24px",
+                  }}>
+                    <div style={{ fontSize: "2rem", fontWeight: 700, letterSpacing: "-0.03em", color: s.color, marginBottom: 4, fontFamily: T.mono }}>{s.value}</div>
+                    <div style={{ fontSize: "0.78rem", color: T.textSecondary }}>{s.label}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Quick actions */}
+              <h3 style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: 16, color: T.textSecondary, letterSpacing: "0.05em", textTransform: "uppercase" }}>快捷操作</h3>
+              <div style={{ display: "flex", gap: 12 }}>
+                <button onClick={() => setTab("form")} style={{
+                  padding: "10px 20px", background: T.accent, color: "#fff",
+                  border: "none", borderRadius: T.radius, fontSize: "0.85rem",
+                  fontWeight: 600, cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                }}
+                  onMouseEnter={e => e.target.style.background = T.accentDark}
+                  onMouseLeave={e => e.target.style.background = T.accent}
+                >+ 添加新题目</button>
+                <button onClick={() => setTab("problems")} style={{
+                  padding: "10px 20px", background: "transparent",
+                  border: `1px solid ${T.border}`, borderRadius: T.radius,
+                  fontSize: "0.85rem", color: T.textSecondary,
+                  cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                }}
+                  onMouseEnter={e => { e.target.style.borderColor = T.text; e.target.style.color = T.text; }}
+                  onMouseLeave={e => { e.target.style.borderColor = T.border; e.target.style.color = T.textSecondary; }}
+                >管理题目库</button>
+              </div>
+
+              {/* Difficulty distribution bar */}
+              <div style={{ marginTop: 32, background: T.surface, border: `1px solid ${T.border}`, borderRadius: T.radiusMd, padding: 24 }}>
+                <h3 style={{ fontSize: "0.85rem", fontWeight: 600, marginBottom: 16 }}>难度分布</h3>
+                <div style={{ display: "flex", gap: 2, height: 8, borderRadius: 4, overflow: "hidden", marginBottom: 12 }}>
+                  {["Easy", "Medium", "Hard"].map(d => {
+                    const cnt = problems.filter(p => p.difficulty === d).length;
+                    const colors = { Easy: T.success, Medium: T.warning, Hard: T.danger };
+                    return <div key={d} style={{ flex: cnt, background: colors[d], transition: "flex 0.5s ease" }} />;
+                  })}
+                </div>
+                <div style={{ display: "flex", gap: 24 }}>
+                  {["Easy", "Medium", "Hard"].map(d => {
+                    const cnt = problems.filter(p => p.difficulty === d).length;
+                    const pct = ((cnt / problems.length) * 100).toFixed(0);
+                    const colors = { Easy: T.success, Medium: T.warning, Hard: T.danger };
+                    return (
+                      <div key={d} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ width: 8, height: 8, borderRadius: "50%", background: colors[d], display: "inline-block" }} />
+                        <span style={{ fontSize: "0.78rem", color: T.textSecondary }}>{DIFF_LABEL[d]}</span>
+                        <span style={{ fontSize: "0.78rem", fontFamily: T.mono, color: T.textTertiary }}>{cnt} ({pct}%)</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Problem List ── */}
+          {tab === "problems" && (
+            <div style={{ animation: "fadeUp 0.35s ease both" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 24 }}>
+                <div>
+                  <h2 style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 4 }}>题目管理</h2>
+                  <p style={{ fontSize: "0.82rem", color: T.textSecondary }}>共 {problems.length} 道题目</p>
+                </div>
+                <button onClick={() => { setForm(EMPTY_FORM); setEditingId(null); setTab("form"); }} style={{
+                  padding: "9px 18px", background: T.accent, color: "#fff",
+                  border: "none", borderRadius: T.radius, fontSize: "0.82rem",
+                  fontWeight: 600, cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                }}
+                  onMouseEnter={e => e.target.style.background = T.accentDark}
+                  onMouseLeave={e => e.target.style.background = T.accent}
+                >+ 添加题目</button>
+              </div>
+
+              {/* Filters */}
+              <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+                <input
+                  value={searchQ} onChange={e => setSearchQ(e.target.value)}
+                  placeholder="搜索题目标题..."
+                  style={{ ...inputCls, width: 240 }}
+                  onFocus={e => e.target.style.borderColor = T.accent}
+                  onBlur={e => e.target.style.borderColor = T.border}
+                />
+                <div style={{ display: "flex", gap: 6 }}>
+                  {["All", "Easy", "Medium", "Hard"].map(d => (
+                    <button key={d} onClick={() => setDiffFilter(d)} style={{
+                      padding: "8px 14px", borderRadius: T.radius,
+                      border: `1px solid ${diffFilter === d ? T.accent : T.border}`,
+                      background: diffFilter === d ? T.accentLight : "transparent",
+                      color: diffFilter === d ? T.accent : T.textSecondary,
+                      fontSize: "0.78rem", fontWeight: 500, cursor: "pointer",
+                      transition: T.transition, fontFamily: T.font,
+                    }}>{d === "All" ? "全部" : DIFF_LABEL[d]}</button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Table */}
+              <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: T.radiusMd, overflow: "hidden" }}>
+                {/* Header */}
+                <div style={{
+                  display: "grid", gridTemplateColumns: "56px 1fr 100px 80px 60px 100px",
+                  padding: "10px 20px", gap: 12,
+                  background: T.surfaceAlt, borderBottom: `1px solid ${T.border}`,
+                  fontSize: "0.68rem", fontWeight: 600, color: T.textTertiary,
+                  textTransform: "uppercase", letterSpacing: "0.08em",
+                }}>
+                  <span>#</span>
+                  <span>标题</span>
+                  <span>难度</span>
+                  <span style={{ textAlign: "right" }}>通过率</span>
+                  <span style={{ textAlign: "center" }}>状态</span>
+                  <span style={{ textAlign: "right" }}>操作</span>
+                </div>
+
+                {filteredProblems.length === 0 && (
+                  <div style={{ padding: 48, textAlign: "center", color: T.textTertiary, fontSize: "0.85rem" }}>暂无匹配题目</div>
+                )}
+
+                {filteredProblems.map((p, i) => (
+                  <div key={p.id} style={{
+                    display: "grid", gridTemplateColumns: "56px 1fr 100px 80px 60px 100px",
+                    padding: "13px 20px", gap: 12,
+                    borderBottom: i < filteredProblems.length - 1 ? `1px solid ${T.borderLight}` : "none",
+                    alignItems: "center", transition: T.transition,
+                  }}
+                    onMouseEnter={e => e.currentTarget.style.background = T.surfaceAlt}
+                    onMouseLeave={e => e.currentTarget.style.background = "transparent"}
+                  >
+                    <span style={{ fontSize: "0.75rem", color: T.textTertiary, fontFamily: T.mono }}>{p.id}</span>
+                    <div>
+                      <div style={{ fontSize: "0.85rem", fontWeight: 500, marginBottom: 3 }}>{p.title}</div>
+                      <div style={{ display: "flex", gap: 4 }}>
+                        {p.tags.map(t => (
+                          <span key={t} style={{ fontSize: "0.62rem", color: T.textTertiary, padding: "1px 6px", background: T.surfaceAlt, borderRadius: 8 }}>{t}</span>
+                        ))}
+                      </div>
+                    </div>
+                    <DifficultyBadge level={p.difficulty} />
+                    <span style={{ textAlign: "right", fontSize: "0.78rem", color: T.textSecondary, fontFamily: T.mono }}>{p.acceptance}%</span>
+                    <span style={{ textAlign: "center", fontSize: "0.8rem", color: p.solved ? T.success : T.textTertiary }}>
+                      {p.solved ? "✓" : "—"}
+                    </span>
+                    <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                      <button onClick={() => handleEdit(p)} style={{
+                        padding: "5px 12px", fontSize: "0.72rem", fontWeight: 500,
+                        border: `1px solid ${T.border}`, borderRadius: T.radius,
+                        background: "transparent", color: T.textSecondary,
+                        cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                      }}
+                        onMouseEnter={e => { e.target.style.borderColor = T.accent; e.target.style.color = T.accent; }}
+                        onMouseLeave={e => { e.target.style.borderColor = T.border; e.target.style.color = T.textSecondary; }}
+                      >编辑</button>
+                      <button onClick={() => setDeleteConfirm(p.id)} style={{
+                        padding: "5px 12px", fontSize: "0.72rem", fontWeight: 500,
+                        border: `1px solid transparent`, borderRadius: T.radius,
+                        background: "transparent", color: T.danger,
+                        cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                      }}
+                        onMouseEnter={e => { e.target.style.background = T.dangerBg; e.target.style.borderColor = T.danger; }}
+                        onMouseLeave={e => { e.target.style.background = "transparent"; e.target.style.borderColor = "transparent"; }}
+                      >删除</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── Add / Edit Form ── */}
+          {tab === "form" && (
+            <div style={{ animation: "fadeUp 0.35s ease both", maxWidth: 680 }}>
+              <div style={{ marginBottom: 28 }}>
+                <h2 style={{ fontSize: "1.3rem", fontWeight: 700, letterSpacing: "-0.02em", marginBottom: 4 }}>
+                  {editingId !== null ? `编辑题目 #${editingId}` : "添加新题目"}
+                </h2>
+                <p style={{ fontSize: "0.82rem", color: T.textSecondary }}>填写题目信息并保存到题目库</p>
+              </div>
+
+              <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: T.radiusMd, padding: 28 }}>
+                {/* Title */}
+                <div style={{ marginBottom: 20 }}>
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: T.textSecondary, marginBottom: 8, letterSpacing: "0.04em" }}>题目标题 *</label>
+                  <input
+                    value={form.title}
+                    onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                    placeholder="例：两数之和"
+                    style={inputCls}
+                    onFocus={e => { e.target.style.borderColor = T.accent; e.target.style.boxShadow = `0 0 0 3px ${T.accentLight}`; }}
+                    onBlur={e => { e.target.style.borderColor = T.border; e.target.style.boxShadow = "none"; }}
+                  />
+                </div>
+
+                {/* Difficulty + Acceptance in a row */}
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 20 }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: T.textSecondary, marginBottom: 8, letterSpacing: "0.04em" }}>难度</label>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      {DIFFICULTY_OPTIONS.map(d => {
+                        const colors = { Easy: T.success, Medium: T.warning, Hard: T.danger };
+                        const bgs = { Easy: T.successBg, Medium: T.warningBg, Hard: T.dangerBg };
+                        const active = form.difficulty === d;
+                        return (
+                          <button key={d} type="button" onClick={() => setForm(f => ({ ...f, difficulty: d }))} style={{
+                            padding: "8px 14px", borderRadius: T.radius,
+                            border: `1px solid ${active ? colors[d] : T.border}`,
+                            background: active ? bgs[d] : "transparent",
+                            color: active ? colors[d] : T.textSecondary,
+                            fontSize: "0.78rem", fontWeight: active ? 600 : 400,
+                            cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                          }}>{DIFF_LABEL[d]}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: T.textSecondary, marginBottom: 8, letterSpacing: "0.04em" }}>通过率 (%)</label>
+                    <input
+                      type="number" min="0" max="100" step="0.1"
+                      value={form.acceptance}
+                      onChange={e => setForm(f => ({ ...f, acceptance: e.target.value }))}
+                      placeholder="例：49.2"
+                      style={inputCls}
+                      onFocus={e => { e.target.style.borderColor = T.accent; e.target.style.boxShadow = `0 0 0 3px ${T.accentLight}`; }}
+                      onBlur={e => { e.target.style.borderColor = T.border; e.target.style.boxShadow = "none"; }}
+                    />
+                  </div>
+                </div>
+
+                {/* Tags */}
+                <div style={{ marginBottom: 20 }}>
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: T.textSecondary, marginBottom: 8, letterSpacing: "0.04em" }}>
+                    标签 <span style={{ fontWeight: 400, color: T.textTertiary }}>（已选 {form.tags.length} 个）</span>
+                  </label>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                    {ALL_TAGS_LIST.map(tag => {
+                      const active = form.tags.includes(tag);
+                      return (
+                        <button key={tag} type="button" onClick={() => toggleTag(tag)} style={{
+                          padding: "5px 12px", borderRadius: 20,
+                          border: `1px solid ${active ? T.accent : T.border}`,
+                          background: active ? T.accentLight : "transparent",
+                          color: active ? T.accent : T.textSecondary,
+                          fontSize: "0.75rem", fontWeight: active ? 600 : 400,
+                          cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                        }}>{tag}</button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Description */}
+                <div style={{ marginBottom: 20 }}>
+                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, color: T.textSecondary, marginBottom: 8, letterSpacing: "0.04em" }}>题目描述</label>
+                  <textarea
+                    value={form.description}
+                    onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                    placeholder="用 Markdown 编写题目描述..."
+                    rows={6}
+                    style={{
+                      ...inputCls, resize: "vertical", lineHeight: 1.7,
+                      fontFamily: T.mono, fontSize: "0.82rem",
+                    }}
+                    onFocus={e => { e.target.style.borderColor = T.accent; e.target.style.boxShadow = `0 0 0 3px ${T.accentLight}`; }}
+                    onBlur={e => { e.target.style.borderColor = T.border; e.target.style.boxShadow = "none"; }}
+                  />
+                </div>
+
+                {/* Solved toggle */}
+                <div style={{ marginBottom: 28, display: "flex", alignItems: "center", gap: 12 }}>
+                  <button type="button" onClick={() => setForm(f => ({ ...f, solved: !f.solved }))} style={{
+                    width: 40, height: 22, borderRadius: 11,
+                    background: form.solved ? T.success : T.border,
+                    border: "none", cursor: "pointer", position: "relative",
+                    transition: T.transition,
+                  }}>
+                    <span style={{
+                      position: "absolute", top: 2, left: form.solved ? 20 : 2,
+                      width: 18, height: 18, borderRadius: "50%",
+                      background: "#fff", transition: T.transition,
+                      boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                    }} />
+                  </button>
+                  <span style={{ fontSize: "0.82rem", color: T.textSecondary }}>标记为已解决</span>
+                </div>
+
+                {/* Actions */}
+                <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                  <button type="button" onClick={() => { setForm(EMPTY_FORM); setEditingId(null); setTab("problems"); }} style={{
+                    padding: "10px 20px", background: "transparent",
+                    border: `1px solid ${T.border}`, borderRadius: T.radius,
+                    fontSize: "0.85rem", color: T.textSecondary,
+                    cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                  }}
+                    onMouseEnter={e => { e.target.style.borderColor = T.text; e.target.style.color = T.text; }}
+                    onMouseLeave={e => { e.target.style.borderColor = T.border; e.target.style.color = T.textSecondary; }}
+                  >取消</button>
+                  <button type="button" onClick={handleSave} style={{
+                    padding: "10px 24px", background: T.accent, color: "#fff",
+                    border: "none", borderRadius: T.radius, fontSize: "0.85rem",
+                    fontWeight: 600, cursor: "pointer", transition: T.transition, fontFamily: T.font,
+                  }}
+                    onMouseEnter={e => e.target.style.background = T.accentDark}
+                    onMouseLeave={e => e.target.style.background = T.accent}
+                  >{editingId !== null ? "保存更改" : "添加题目"}</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      {/* Delete confirm dialog */}
+      {deleteConfirm && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 9998,
+          background: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }} onClick={() => setDeleteConfirm(null)}>
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: T.surface, border: `1px solid ${T.border}`,
+              borderRadius: T.radiusMd, padding: 28, width: 360,
+              animation: "fadeUp 0.25s ease both",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.15)",
+            }}
+          >
+            <h3 style={{ fontSize: "1.05rem", fontWeight: 700, marginBottom: 10 }}>确认删除</h3>
+            <p style={{ fontSize: "0.85rem", color: T.textSecondary, marginBottom: 24, lineHeight: 1.6 }}>
+              将永久删除题目 <strong style={{ color: T.text }}>#{deleteConfirm}</strong>，此操作无法撤销。
+            </p>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button onClick={() => setDeleteConfirm(null)} style={{
+                padding: "9px 18px", background: "transparent",
+                border: `1px solid ${T.border}`, borderRadius: T.radius,
+                fontSize: "0.82rem", color: T.textSecondary,
+                cursor: "pointer", transition: T.transition, fontFamily: T.font,
+              }}
+                onMouseEnter={e => { e.target.style.borderColor = T.text; e.target.style.color = T.text; }}
+                onMouseLeave={e => { e.target.style.borderColor = T.border; e.target.style.color = T.textSecondary; }}
+              >取消</button>
+              <button onClick={() => handleDelete(deleteConfirm)} style={{
+                padding: "9px 18px", background: T.danger, color: "#fff",
+                border: "none", borderRadius: T.radius, fontSize: "0.82rem",
+                fontWeight: 600, cursor: "pointer", transition: T.transition, fontFamily: T.font,
+              }}
+                onMouseEnter={e => e.target.style.background = "#B02020"}
+                onMouseLeave={e => e.target.style.background = T.danger}
+              >确认删除</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+
 export default function OJSystem() {
   const [page, setPage] = useState("home");
   const [selectedProblem, setSelectedProblem] = useState(null);
+  const [adminLoggedIn, setAdminLoggedIn] = useState(false);
+
+  const handleSetPage = p => {
+    if (p !== "admin") setAdminLoggedIn(false);
+    setPage(p);
+  };
+
+  // Admin login screen
+  if (page === "admin" && !adminLoggedIn) {
+    return (
+      <>
+        <GlobalStyle />
+        <AdminLogin onLogin={() => setAdminLoggedIn(true)} onBack={() => setPage("home")} />
+      </>
+    );
+  }
+
+  // Admin panel (full-page, no Nav)
+  if (page === "admin" && adminLoggedIn) {
+    return (
+      <>
+        <GlobalStyle />
+        <AdminPanel onLogout={() => { setAdminLoggedIn(false); setPage("home"); }} />
+      </>
+    );
+  }
 
   const renderPage = () => {
     switch (page) {
@@ -1303,7 +2135,7 @@ export default function OJSystem() {
   return (
     <div style={{ minHeight: "100vh", background: T.bg }}>
       <GlobalStyle />
-      <Nav page={page} setPage={setPage} setSelectedProblem={setSelectedProblem} />
+      <Nav page={page} setPage={handleSetPage} setSelectedProblem={setSelectedProblem} />
       {renderPage()}
     </div>
   );
